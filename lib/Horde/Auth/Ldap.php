@@ -113,30 +113,23 @@ class Horde_Auth_Ldap extends Horde_Auth_Base
          *    shadow*: shadowUser schema
          *    passwordexpirationtime: Sun and Fedora Directory Server */
         try {
-            $result = $this->_ldap->search(null, '(objectClass=*)', [
-                'attributes' => [
-                    'pwdlastset',
-                    'shadowmax',
-                    'shadowmin',
-                    'shadowlastchange',
-                    'shadowwarning',
-                    'passwordexpirationtime',
-                ],
-                'scope' => 'base',
+            $entry = $this->_ldap->getEntry($dn, [
+                'pwdlastset',
+                'shadowmax',
+                'shadowmin',
+                'shadowlastchange',
+                'shadowwarning',
+                'passwordexpirationtime',
             ]);
-        } catch (Horde_Ldap_Exception $e) {
+            /* Attribute names keep the case sent by the server. */
+            $info = array_change_key_case($entry->getValues(), CASE_LOWER);
+        } catch (Horde_Ldap_Exception|Horde_Exception_NotFound $e) {
             return $lookupshadow;
         }
-
-        if (!$result) {
-            return $lookupshadow;
-        }
-
-        $info = reset($result);
 
         // TODO: 'ad'?
         if (!empty($this->_params['ad'])) {
-            if (isset($info['pwdlastset'][0])) {
+            if (isset($info['pwdlastset'][0]) && is_numeric($info['pwdlastset'][0])) {
                 /* Active Directory handles timestamps a bit differently.
                  * Convert the timestamp to a UNIX timestamp. */
                 $lookupshadow['shadowlastchange'] = floor((($info['pwdlastset'][0] / 10000000) - 11644406783) / 86400) - 1;
@@ -170,17 +163,17 @@ class Horde_Auth_Ldap extends Horde_Auth_Base
                 $this->_logger->log('Wrong time format: ' . $info['passwordexpirationtime'][0], 'ERR');
             }
         } else {
-            if (isset($info['shadowmax'][0])) {
-                $lookupshadow['shadowmax'] = $info['shadowmax'][0];
+            if (isset($info['shadowmax'][0]) && is_numeric($info['shadowmax'][0])) {
+                $lookupshadow['shadowmax'] = (int)$info['shadowmax'][0];
             }
-            if (isset($info['shadowmin'][0])) {
-                $lookupshadow['shadowmin'] = $info['shadowmin'][0];
+            if (isset($info['shadowmin'][0]) && is_numeric($info['shadowmin'][0])) {
+                $lookupshadow['shadowmin'] = (int)$info['shadowmin'][0];
             }
-            if (isset($info['shadowlastchange'][0])) {
-                $lookupshadow['shadowlastchange'] = $info['shadowlastchange'][0];
+            if (isset($info['shadowlastchange'][0]) && is_numeric($info['shadowlastchange'][0])) {
+                $lookupshadow['shadowlastchange'] = (int)$info['shadowlastchange'][0];
             }
-            if (isset($info['shadowwarning'][0])) {
-                $lookupshadow['shadowwarning'] = $info['shadowwarning'][0];
+            if (isset($info['shadowwarning'][0]) && is_numeric($info['shadowwarning'][0])) {
+                $lookupshadow['shadowwarning'] = (int)$info['shadowwarning'][0];
             }
         }
 

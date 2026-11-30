@@ -319,6 +319,52 @@ class LdapTest extends BaseTestCase
         $this->assertFalse($this->driver->hasCapability('resetpassword'));
     }
 
+    private function lookupShadow(): array
+    {
+        $driver = new Horde_Auth_Ldap([
+            'basedn' => 'dc=example,dc=com',
+            'ldap' => $this->ldap,
+            'uid' => 'uid',
+        ]);
+        $method = new ReflectionMethod($driver, '_lookupShadow');
+        return $method->invoke($driver, 'uid=u,dc=example,dc=com');
+    }
+
+    public function testLookupShadowReadsUserEntryCaseInsensitively()
+    {
+        $entry = $this->createMock(Horde_Ldap_Entry::class);
+        $entry->method('getValues')->willReturn([
+            'shadowMax' => ['90'],
+            'shadowLastChange' => ['19000'],
+            'shadowWarning' => ['7'],
+            'shadowMin' => ['x'],
+        ]);
+        $this->ldap->expects($this->once())
+            ->method('getEntry')
+            ->with('uid=u,dc=example,dc=com')
+            ->willReturn($entry);
+
+        $this->assertSame([
+            'shadowlastchange' => 19000,
+            'shadowmin' => false,
+            'shadowmax' => 90,
+            'shadowwarning' => 7,
+        ], $this->lookupShadow());
+    }
+
+    public function testLookupShadowReturnsDefaultsWhenEntryMissing()
+    {
+        $this->ldap->method('getEntry')
+            ->willThrowException(new Horde_Exception_NotFound('gone'));
+
+        $this->assertSame([
+            'shadowlastchange' => false,
+            'shadowmin' => false,
+            'shadowmax' => false,
+            'shadowwarning' => false,
+        ], $this->lookupShadow());
+    }
+
     public function testNonActiveDirectoryEnablesAllCapabilities()
     {
         $this->driver = new Horde_Auth_Ldap([
