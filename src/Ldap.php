@@ -80,18 +80,19 @@ class Ldap implements CredentialProvider, UserDirectory
         $metadata = ['dn' => $dn];
         try {
             $entry = $this->ldap->getEntry($dn);
-            $attrs = $entry->getValues();
+            /* Attribute names keep the case sent by the server. */
+            $attrs = array_change_key_case($entry->getValues(), CASE_LOWER);
             if (isset($attrs['mail'])) {
                 $metadata['mail'] = is_array($attrs['mail']) ? $attrs['mail'][0] : $attrs['mail'];
             }
-            if (isset($attrs['shadowLastChange'])) {
-                $metadata['shadowLastChange'] = $attrs['shadowLastChange'];
-            }
-            if (isset($attrs['shadowMax'])) {
-                $metadata['shadowMax'] = $attrs['shadowMax'];
-            }
-            if (isset($attrs['shadowWarning'])) {
-                $metadata['shadowWarning'] = $attrs['shadowWarning'];
+            foreach (['shadowLastChange', 'shadowMax', 'shadowWarning'] as $name) {
+                $value = $attrs[strtolower($name)] ?? null;
+                if (is_array($value)) {
+                    $value = $value[0] ?? null;
+                }
+                if (is_scalar($value) && is_numeric($value)) {
+                    $metadata[$name] = $value;
+                }
             }
         } catch (Horde_Ldap_Exception) {
             // Non-critical — metadata is optional

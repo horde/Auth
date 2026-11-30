@@ -132,6 +132,32 @@ class NewLdapTest extends TestCase
         $this->assertSame('90', $result->get('shadowMax'));
     }
 
+    public function testValidateReadsShadowMetadataCaseInsensitively(): void
+    {
+        $entry = $this->createMock(Horde_Ldap_Entry::class);
+        $entry->method('getValues')->willReturn([
+            'uid' => ['alice'],
+            'shadowlastchange' => ['19000'],
+            'SHADOWMAX' => ['90'],
+            'shadowWarning' => ['bogus'],
+        ]);
+
+        $search = $this->createMock(Horde_Ldap_Search::class);
+        $search->method('count')->willReturn(1);
+        $search->method('current')->willReturn($entry);
+
+        $this->ldapMock->method('search')->willReturn($search);
+        $this->ldapMock->method('bind')->willReturn(true);
+        $this->ldapMock->method('getEntry')->willReturn($entry);
+
+        $result = $this->makeDriver()->validate('alice', ['password' => 'correct']);
+
+        $this->assertInstanceOf(AuthResultSuccess::class, $result);
+        $this->assertSame('19000', $result->get('shadowLastChange'));
+        $this->assertSame('90', $result->get('shadowMax'));
+        $this->assertNull($result->get('shadowWarning'));
+    }
+
     public function testExistsReturnsTrueWhenFound(): void
     {
         $entry = $this->createMock(Horde_Ldap_Entry::class);
