@@ -147,7 +147,6 @@ class SqlTest extends BaseTestCase
         ]);
 
         $method = new ReflectionMethod($driver, '_authenticate');
-        $method->setAccessible(true);
         $method->invoke($driver, 'testuser', ['password' => 'testpass']);
         $this->assertTrue(true);
     }
@@ -172,7 +171,6 @@ class SqlTest extends BaseTestCase
         ]);
 
         $method = new ReflectionMethod($driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $method->invoke($driver, 'testuser', ['password' => 'wrongpass']);
@@ -192,7 +190,6 @@ class SqlTest extends BaseTestCase
         $driver = new Horde_Auth_Sql(['db' => $this->db]);
 
         $method = new ReflectionMethod($driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $method->invoke($driver, 'nonexistent', ['password' => 'anypass']);

@@ -102,7 +102,6 @@ class LdapTest extends BaseTestCase
         ]);
 
         $method = new ReflectionMethod($this->driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $method->invoke($this->driver, 'testuser', ['password' => '']);
@@ -132,7 +131,6 @@ class LdapTest extends BaseTestCase
         ]);
 
         $method = new ReflectionMethod($this->driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $method->invoke($this->driver, 'testuser', ['password' => 'testpass']);

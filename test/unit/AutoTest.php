@@ -117,7 +117,6 @@ class AutoTest extends BaseTestCase
     {
         $driver = new Horde_Auth_Auto();
         $method = new ReflectionMethod($driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $this->expectExceptionMessage('Unsupported');

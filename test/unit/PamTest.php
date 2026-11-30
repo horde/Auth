@@ -71,7 +71,6 @@ class PamTest extends BaseTestCase
 
         $driver = new Horde_Auth_Pam();
         $method = new ReflectionMethod($driver, '_authenticate');
-        $method->setAccessible(true);
 
         $this->expectException(Horde_Auth_Exception::class);
         $method->invoke($driver, 'testuser', ['password' => '']);
