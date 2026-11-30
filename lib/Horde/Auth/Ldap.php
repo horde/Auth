@@ -164,16 +164,16 @@ class Horde_Auth_Ldap extends Horde_Auth_Base
             }
         } else {
             if (isset($info['shadowmax'][0]) && is_numeric($info['shadowmax'][0])) {
-                $lookupshadow['shadowmax'] = (int)$info['shadowmax'][0];
+                $lookupshadow['shadowmax'] = (int) $info['shadowmax'][0];
             }
             if (isset($info['shadowmin'][0]) && is_numeric($info['shadowmin'][0])) {
-                $lookupshadow['shadowmin'] = (int)$info['shadowmin'][0];
+                $lookupshadow['shadowmin'] = (int) $info['shadowmin'][0];
             }
             if (isset($info['shadowlastchange'][0]) && is_numeric($info['shadowlastchange'][0])) {
-                $lookupshadow['shadowlastchange'] = (int)$info['shadowlastchange'][0];
+                $lookupshadow['shadowlastchange'] = (int) $info['shadowlastchange'][0];
             }
             if (isset($info['shadowwarning'][0]) && is_numeric($info['shadowwarning'][0])) {
-                $lookupshadow['shadowwarning'] = (int)$info['shadowwarning'][0];
+                $lookupshadow['shadowwarning'] = (int) $info['shadowwarning'][0];
             }
         }
 
