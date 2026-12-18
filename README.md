@@ -23,7 +23,7 @@ composer require horde/auth
 
 | Interface | Purpose |
 |-----------|---------|
-| `CredentialProvider` | Validate credentials (username + password) |
+| `CredentialValidator` | Validate credentials (username + password) |
 | `TransparentProvider` | Assert identity from HTTP request context |
 | `UserDirectory` | Check existence, list, and search users |
 | `UserLifecycleManager` | Add, remove, rename, and update users |

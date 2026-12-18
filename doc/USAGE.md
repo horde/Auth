@@ -227,7 +227,7 @@ scripts. Production deployments should use persistent backends (see below).
 
 ## Testing with Mock driver
 
-The `Mock` driver implements all interfaces (CredentialProvider,
+The `Mock` driver implements all interfaces (CredentialValidator,
 TransparentProvider, UserDirectory, UserLifecycleManager, PasswordManager)
 backed by an in-memory array:
 
@@ -284,7 +284,7 @@ Core maps these `conf.php` settings to the access policy:
 
 | Key | Effect |
 |-----|--------|
-| `$conf['auth']['driver']` | Which `CredentialProvider` to instantiate |
+| `$conf['auth']['driver']` | Which `CredentialValidator` to instantiate |
 | `$conf['auth']['login_block']` | Enable/disable lockout policy |
 | `$conf['auth']['login_block_count']` | `LockoutPolicy::$maxAttempts` |
 | `$conf['auth']['login_block_time']` | `LockoutPolicy::$lockDuration` (minutes) |

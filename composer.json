@@ -32,14 +32,15 @@
         "ext-hash": "*"
     },
     "require-dev": {
-        "horde/db": "^3 || dev-FRAMEWORK_6_0"
+        "horde/db": "^3 || dev-FRAMEWORK_6_0",
+        "horde/ldap": "^3 || dev-FRAMEWORK_6_0 || dev-FRAMEWORK_6_1"
     },
     "suggest": {
         "horde/db": "^3 || dev-FRAMEWORK_6_0",
         "horde/history": "^3 || dev-FRAMEWORK_6_0",
         "horde/lock": "^3 || dev-FRAMEWORK_6_0",
         "horde/imap_client": "^3 || dev-FRAMEWORK_6_0",
-        "horde/ldap": "^3 || dev-FRAMEWORK_6_0",
+        "horde/ldap": "^3 || dev-FRAMEWORK_6_0 || dev-FRAMEWORK_6_1",
         "horde/imsp": "^3 || dev-FRAMEWORK_6_0",
         "horde/http": "^3 || dev-FRAMEWORK_6_0",
         "ext-ctype": "*",

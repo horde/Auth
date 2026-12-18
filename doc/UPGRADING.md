@@ -15,7 +15,7 @@ Drivers now declare capabilities by implementing interfaces:
 
 | Interface | Purpose |
 |-----------|---------|
-| `CredentialProvider` | Validate username + password against a backend |
+| `CredentialValidator` | Validate username + password against a backend |
 | `TransparentProvider` | Assert identity from request context (certs, headers, IP) |
 | `UserDirectory` | Query user existence, list, search |
 | `UserLifecycleManager` | Create, remove, rename, update users |
@@ -132,7 +132,7 @@ The same encryption schemes are supported (`crypt-blowfish`, `crypt-sha256`,
 The legacy `Horde_Auth_Passwd` handled both reading and writing. The new API
 splits this into:
 
-- `Passwd` read-only (`CredentialProvider` + `UserDirectory`)
+- `Passwd` read-only (`CredentialValidator` + `UserDirectory`)
 - `WritablePasswd` extends `Passwd`, adds `UserLifecycleManager` + `PasswordManager`
 
 Use `WritablePasswd` only when you need to modify the file.
@@ -143,7 +143,7 @@ The legacy `Horde_Auth_Ldap` implemented everything in one class and used a
 runtime `$activeDirectory` flag to disable write operations. The new API splits
 this cleanly:
 
-- `Ldap` — read-only (`CredentialProvider` + `UserDirectory`): validates by
+- `Ldap` — read-only (`CredentialValidator` + `UserDirectory`): validates by
   binding as the user, lists/searches entries
 - `WritableLdap` — extends `Ldap`, adds `UserLifecycleManager` + `PasswordManager`:
   creates/removes/renames LDAP entries, changes/resets passwords
@@ -181,7 +181,7 @@ $auth = new WritableLdap(
 The legacy `Horde_Auth_Imap` mixed credential validation with mailbox-based
 user management (create/delete/list). The new API splits this:
 
-- `Imap` — credential-only (`CredentialProvider`): validates by attempting login
+- `Imap` — credential-only (`CredentialValidator`): validates by attempting login
 - `WritableImap` — extends `Imap`, adds `UserDirectory` + `UserLifecycleManager`
   (mailbox creation/deletion with ACL management via admin credentials)
 
