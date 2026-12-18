@@ -6,7 +6,8 @@ namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\Capability;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\PasswordManager;
 use Horde\Auth\Sql;
 use Horde\Auth\UserDirectory;
@@ -44,7 +45,7 @@ class SqlDriverTest extends BaseTestCase
     {
         $driver = $this->createDriver();
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
         $this->assertInstanceOf(UserDirectory::class, $driver);
         $this->assertInstanceOf(UserLifecycleManager::class, $driver);
         $this->assertInstanceOf(PasswordManager::class, $driver);
@@ -303,5 +304,35 @@ class SqlDriverTest extends BaseTestCase
 
         $this->assertInstanceOf(AuthResultSuccess::class, $result);
         $this->assertSame('sql:corporate', $result->getBackend());
+    }
+
+    public function testDirectorySupportsSortingAndPaging(): void
+    {
+        $this->db->method('selectAll')
+            ->willReturn([
+                ['user_uid' => 'charlie', 'user_pass' => 'hash1'],
+                ['user_uid' => 'alice', 'user_pass' => 'hash2'],
+                ['user_uid' => 'bob', 'user_pass' => 'hash3'],
+            ]);
+
+        $driver = $this->createDriver();
+        $entries = iterator_to_array($driver->list(1, 1));
+
+        $this->assertSame('bob', $entries[0]->getUserId());
+        $this->assertTrue($driver->getCapabilities()->has(Capability::CanListPaged));
+        $this->assertTrue($driver->getCapabilities()->has(Capability::CanSearchPaged));
+    }
+
+    public function testPasswordHashCapabilitiesAreExplicitlyOptIn(): void
+    {
+        $driver = new Sql(
+            db: $this->db,
+            canReceivePasswordHash: true,
+            canExposePasswordHash: true,
+        );
+
+        $capabilities = $driver->getCapabilities();
+        $this->assertTrue($capabilities->has(Capability::CanReceivePasswordHash));
+        $this->assertTrue($capabilities->has(Capability::CanExposePasswordHash));
     }
 }

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 2004-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2004-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -17,7 +17,7 @@ namespace Horde\Auth;
 use DateTimeImmutable;
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 
 /**
  * PAM authentication driver.
@@ -25,7 +25,7 @@ use Horde\Auth\CredentialProvider;
  * Validates credentials via the system PAM service.
  * Requires the PECL pam extension.
  */
-class Pam implements CredentialProvider
+class Pam implements CredentialValidator
 {
     public function __construct(
         private readonly string $service = 'php',

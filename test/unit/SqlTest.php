@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 2010-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2010-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -153,8 +153,8 @@ class SqlTest extends BaseTestCase
 
     /**
      * Tests that _authenticate() throws exception on wrong password.
-     * The archaic Horde_Auth design treats _authenticate() as the canonical driver behavior,
-     * with authenticate() wrapping exceptions to booleans. Testing _authenticate() verifies error codes.
+     * The archaic Horde_Auth design treats _authenticate() as the canonical driver behavior.
+     * authenticate() wraps exceptions to booleans. Testing _authenticate() verifies error codes.
      */
     public function testProtectedAuthenticateThrowsExceptionOnWrongPassword()
     {

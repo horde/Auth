@@ -69,10 +69,10 @@ class InMemoryLockManagerTest extends BaseTestCase
     public function testExpiredLockIsNotLocked(): void
     {
         $manager = new InMemoryLockManager();
-        // Lock with 1-second duration, then verify it expires
-        // We can't easily test real expiration in unit test, but we can
+        // Lock with 1 second duration. Verify it expires.
+        // Real expiration windows are too long for unit test but we can
         // test the logic by locking with a duration that already expired.
-        // Since InMemoryLockManager uses DateTimeImmutable() at lock time,
+        // Since InMemoryLockManager uses DateTimeImmutable() at lock time
         // we verify the non-expired path works correctly.
         $manager->lock('alice', 9999);
         $this->assertTrue($manager->isLocked('alice'));

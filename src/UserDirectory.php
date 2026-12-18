@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
  *
  * @author   Chuck Hagenbuch <chuck@horde.org>
  * @author   Michael Slusarz <slusarz@horde.org>
+ * @author   Ralf Lang <ralf.lang@horde.org>
  * @license  http://www.horde.org/licenses/lgpl21 LGPL-2.1
  */
 
@@ -18,10 +19,10 @@ namespace Horde\Auth;
 use RuntimeException;
 
 /**
- * Queries user existence, lists, and searches a backend's user store.
+ * Queries user existence, lists and searches in a backend's user store.
  *
- * Returns UserEntry objects carrying backend provenance, not bare strings.
- * In multi-backend scenarios, the caller aggregates results from multiple
+ * Returns UserEntry objects carrying backend provenance.
+ * In multi backend scenarios the caller aggregates results from multiple
  * UserDirectory instances.
  */
 interface UserDirectory
@@ -40,30 +41,29 @@ interface UserDirectory
     /**
      * List all users known to this backend.
      *
-     * Implementations may return a generator for memory efficiency on
-     * large directories. The caller should not assume random access.
+     * Implementations may return a generator to reduce memory use for large
+     * directories. Callers should process the result as an iterable.
      *
      * @return iterable<UserEntry> All user entries in this backend
      *
-     * @throws RuntimeException On infrastructure failure or if listing is
-     *         not supported/configured for this backend
+     * @throws RuntimeException On infrastructure failure or a backend listing
+     *         error
      */
     public function list(): iterable;
 
     /**
      * Search for users matching a query string.
      *
-     * The search semantics are backend-specific: SQL backends use LIKE,
-     * LDAP backends use attribute filters, file-based backends use
-     * substring matching on usernames.
+     * Search semantics depend on the backend. SQL backends use LIKE, LDAP
+     * backends use attribute filters and file based backends use substring
+     * matching on usernames.
      *
-     * @param string $query The search term (substring, pattern, or filter
-     *        depending on backend)
+     * @param string $query The search term, pattern, or filter for the backend
      *
-     * @return iterable<UserEntry> Matching user entries (may be empty)
+     * @return iterable<UserEntry> Matching user entries, possibly empty
      *
-     * @throws RuntimeException On infrastructure failure or if search is
-     *         not supported/configured for this backend
+     * @throws RuntimeException On infrastructure failure or a backend search
+     *         error
      */
     public function search(string $query): iterable;
 }

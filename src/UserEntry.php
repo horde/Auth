@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -18,8 +18,7 @@ namespace Horde\Auth;
 /**
  * A user record returned by a UserDirectory.
  *
- * Carries backend provenance so callers can distinguish "hugo from SQL"
- * from "hugo from LDAP" in multi-backend scenarios.
+ * Carries backend provenance for multi-backend result sets.
  */
 class UserEntry
 {

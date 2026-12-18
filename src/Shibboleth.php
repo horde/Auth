@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Copyright 2006-2026 9Star Research, Inc. (http://www.protectnetwork.org/)
- * Copyright 2006-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2006-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -22,9 +22,9 @@ use Psr\Http\Message\ServerRequestInterface;
  * Shibboleth transparent authentication driver.
  *
  * Extracts identity from HTTP headers set by a Shibboleth Service Provider.
- * Does not implement credential validation — the SP has already authenticated.
+ * Delegates credential validation to the authenticated SP.
  */
-class Shibboleth implements TransparentProvider
+class Shibboleth implements Transparent, CapabilityAware
 {
     public function __construct(
         private readonly string $usernameHeader = 'HTTP_EPPN',
@@ -55,5 +55,10 @@ class Shibboleth implements TransparentProvider
     {
         $pos = strrpos($username, '@');
         return ($pos !== false) ? substr($username, 0, $pos) : $username;
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticateTransparently]);
     }
 }

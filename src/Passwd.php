@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Copyright 1997-2026 Rasmus Lerdorf <rasmus@php.net>
- * Copyright 2002-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2002-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -19,20 +19,19 @@ namespace Horde\Auth;
 use DateTimeImmutable;
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\PasswordUtility;
 use Horde\Auth\UserDirectory;
 use Horde\Auth\UserEntry;
 use RuntimeException;
 
 /**
- * Read-only passwd file authentication driver.
+ * Passwd file authentication driver for credential validation and user lookup.
  *
- * Authenticates against a Unix-style passwd file (user:hash:uid:gid:info:home:shell).
- * Provides credential validation and user directory listing.
- * For write operations, use WritablePasswd.
+ * Authenticates against a Unix style passwd file (user:hash:uid:gid:info:home:shell).
+ * WritablePasswd provides write operations.
  */
-class Passwd implements CredentialProvider, UserDirectory
+class Passwd implements CredentialValidator, UserDirectory
 {
     /** @var array<string, array{password: string, uid: string, gid: string, info: string, home: string, shell: string}>|null */
     private ?array $users = null;

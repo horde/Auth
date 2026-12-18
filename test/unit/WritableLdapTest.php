@@ -2,18 +2,27 @@
 
 declare(strict_types=1);
 
+/**
+ * Copyright 2026 The Horde Project (http://www.horde.org/)
+ *
+ * @author   Ralf Lang <ralf.lang@horde.org>
+ * @license http://www.horde.org/licenses/lgpl21 LGPL-2.1
+ */
+
 namespace Horde\Auth\Test;
 
 use Horde\Auth\AuthResultFail;
-use Horde\Auth\AuthResultSuccess;
 use Horde\Auth\PasswordManager;
+use Horde\Auth\Test\Fixtures\ModernLdapAdapter;
 use Horde\Auth\UserEntry;
 use Horde\Auth\UserLifecycleManager;
 use Horde\Auth\WritableLdap;
-use Horde_Ldap;
-use Horde_Ldap_Entry;
-use Horde_Ldap_Exception;
-use Horde_Ldap_Search;
+use Horde\Ldap\LdapClient;
+use Horde\Ldap\LdapConnection;
+use Horde\Ldap\LdapConnectionConfig;
+use Horde\Ldap\LdapDn;
+use Horde\Ldap\LdapEntry;
+use Horde\Ldap\LdapPasswordBind;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -21,174 +30,110 @@ use RuntimeException;
 #[CoversClass(WritableLdap::class)]
 class WritableLdapTest extends TestCase
 {
-    private Horde_Ldap $ldapMock;
+    private ModernLdapAdapter $adapter;
 
     protected function setUp(): void
     {
-        $this->ldapMock = $this->createMock(Horde_Ldap::class);
+        $this->adapter = new ModernLdapAdapter([
+            new LdapEntry(LdapDn::fromString('uid=alice,dc=example,dc=com'), [
+                'objectClass' => ['posixAccount'],
+                'uid' => ['alice'],
+                'cn' => ['Alice'],
+                'mail' => ['alice@example.com'],
+            ]),
+        ]);
     }
 
-    private function makeDriver(array $overrides = []): WritableLdap
+    private function makeDriver(): WritableLdap
     {
         return new WritableLdap(
-            ldap: $overrides['ldap'] ?? $this->ldapMock,
-            baseDn: $overrides['baseDn'] ?? 'dc=example,dc=com',
-            uidAttribute: $overrides['uidAttribute'] ?? 'uid',
-            objectClass: $overrides['objectClass'] ?? ['posixAccount'],
-            encryption: $overrides['encryption'] ?? 'ssha',
-            activeDirectory: false,
-            filter: $overrides['filter'] ?? null,
-            backend: $overrides['backend'] ?? 'ldap',
+            ldap: LdapClient::over(new LdapConnection(
+                $this->adapter,
+                LdapConnectionConfig::forHost('localhost'),
+            )),
+            baseDn: 'dc=example,dc=com',
+            serviceBind: LdapPasswordBind::forDn('cn=service,dc=example,dc=com', 'service'),
         );
     }
 
     public function testImplementsCorrectInterfaces(): void
     {
         $driver = $this->makeDriver();
-        $this->assertInstanceOf(UserLifecycleManager::class, $driver);
-        $this->assertInstanceOf(PasswordManager::class, $driver);
+
+        self::assertInstanceOf(UserLifecycleManager::class, $driver);
+        self::assertInstanceOf(PasswordManager::class, $driver);
     }
 
-    public function testConstructorRejectsActiveDirectory(): void
+    public function testAddUserStoresEntryAndReturnsUser(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Active Directory');
+        $entry = $this->makeDriver()->addUser('bob', [
+            'password' => 'secret',
+            'cn' => 'Bob',
+            'mail' => 'bob@example.com',
+        ]);
 
-        new WritableLdap(
-            ldap: $this->ldapMock,
-            baseDn: 'dc=example,dc=com',
-            activeDirectory: true,
-        );
+        self::assertInstanceOf(UserEntry::class, $entry);
+        self::assertSame('bob', $entry->getUserId());
+        self::assertSame('Bob', $entry->get('cn'));
+        self::assertNull($entry->get('password'));
+        self::assertTrue($this->makeDriver()->exists('alice'));
+        self::assertCount(2, $this->adapter->entries);
     }
 
-    public function testAddUserCallsLdapAdd(): void
+    public function testRemoveUserDeletesEntry(): void
     {
-        $this->ldapMock->expects($this->once())->method('add');
+        $this->makeDriver()->removeUser('alice');
 
-        $driver = $this->makeDriver();
-        $entry = $driver->addUser('alice', ['password' => 'secret', 'cn' => 'Alice']);
-
-        $this->assertInstanceOf(UserEntry::class, $entry);
-        $this->assertSame('alice', $entry->getUserId());
-        $this->assertSame('ldap', $entry->getBackend());
-        $this->assertSame('Alice', $entry->get('cn'));
-        $this->assertNull($entry->get('password'));
-    }
-
-    public function testRemoveUserCallsLdapDelete(): void
-    {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=bob,dc=example,dc=com');
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->expects($this->once())
-            ->method('delete')
-            ->with('uid=bob,dc=example,dc=com');
-
-        $driver = $this->makeDriver();
-        $driver->removeUser('bob');
+        self::assertFalse($this->makeDriver()->exists('alice'));
     }
 
     public function testRemoveUserThrowsWhenNotFound(): void
     {
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(0);
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('not found');
-        $driver->removeUser('ghost');
+
+        $this->makeDriver()->removeUser('ghost');
     }
 
-    public function testRenameUserCallsLdapMove(): void
+    public function testRenameUserChangesRdn(): void
     {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=oldname,dc=example,dc=com');
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->expects($this->once())
-            ->method('move')
-            ->with('uid=oldname,dc=example,dc=com', 'uid=newname,dc=example,dc=com');
-
         $driver = $this->makeDriver();
-        $driver->renameUser('oldname', 'newname');
+        $driver->renameUser('alice', 'renamed');
+
+        self::assertFalse($driver->exists('alice'));
+        self::assertTrue($driver->exists('renamed'));
     }
 
     public function testUpdateUserModifiesAttributes(): void
     {
-        $ldapEntry = $this->createMock(Horde_Ldap_Entry::class);
-        $ldapEntry->method('dn')->willReturn('uid=alice,dc=example,dc=com');
-        $ldapEntry->expects($this->atLeastOnce())->method('replace');
-        $ldapEntry->expects($this->once())->method('update');
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($ldapEntry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->method('getEntry')->willReturn($ldapEntry);
-
         $driver = $this->makeDriver();
-        $driver->updateUser('alice', ['cn' => 'Alice Updated', 'mail' => 'new@test.com']);
+        $driver->updateUser('alice', ['cn' => 'Updated Alice', 'mail' => 'new@example.com']);
+
+        $entry = $this->adapter->entries[0];
+        self::assertSame('Updated Alice', $entry->first('cn'));
+        self::assertSame('new@example.com', $entry->first('mail'));
     }
 
     public function testChangePasswordFailsWithWrongOldPassword(): void
     {
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(0);
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Old password is incorrect');
-        $driver->changePassword('alice', 'wrong', 'newpass');
+
+        $this->makeDriver()->changePassword('alice', 'wrong', 'newpass');
     }
 
     public function testResetPasswordReturnsNewPassword(): void
     {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=alice,dc=example,dc=com');
-        $entry->method('replace');
-        $entry->method('update');
+        $password = $this->makeDriver()->resetPassword('alice');
 
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->method('getEntry')->willReturn($entry);
-
-        $driver = $this->makeDriver();
-        $password = $driver->resetPassword('alice');
-
-        $this->assertNotEmpty($password);
-        $this->assertIsString($password);
+        self::assertNotSame('', $password);
     }
 
     public function testResetPasswordThrowsWhenNotFound(): void
     {
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(0);
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('not found');
-        $driver->resetPassword('ghost');
+
+        $this->makeDriver()->resetPassword('ghost');
     }
 }

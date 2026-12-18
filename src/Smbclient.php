@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -18,12 +18,12 @@ namespace Horde\Auth;
 use DateTimeImmutable;
 
 /**
- * SMB authentication driver (smbclient binary).
+ * SMB (CIFS, SAMBA) authentication driver (smbclient binary).
  *
- * Validates credentials by invoking the smbclient command-line tool
+ * Validates credentials by invoking the smbclient CLI tool
  * to list shares on the target host.
  */
-class Smbclient implements CredentialProvider
+class Smbclient implements CredentialValidator, CapabilityAware
 {
     public function __construct(
         private readonly string $hostspec,
@@ -63,5 +63,10 @@ class Smbclient implements CredentialProvider
         }
 
         return new AuthResultSuccess('smbclient', $timestamp, $userId);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticate]);
     }
 }

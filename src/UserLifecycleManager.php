@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
  *
  * @author   Chuck Hagenbuch <chuck@horde.org>
  * @author   Michael Slusarz <slusarz@horde.org>
+ * @author   Ralf Lang <ralf.lang@horde.org>
  * @license  http://www.horde.org/licenses/lgpl21 LGPL-2.1
  */
 
@@ -20,9 +21,9 @@ use RuntimeException;
 /**
  * CRUD operations on user accounts in a specific backend.
  *
- * Not all backends that can authenticate can also manage users.
- * This interface is implemented only by backends that support
- * user creation, removal, renaming, and attribute updates.
+ * Authentication and user management capabilities vary by backend.
+ * This interface covers user creation, removal, renaming and attribute
+ * updates.
  */
 interface UserLifecycleManager
 {
@@ -35,7 +36,8 @@ interface UserLifecycleManager
      *        (e.g. 'uid', 'gid', 'home', 'shell' for passwd; 'soft_expiration',
      *        'hard_expiration' for SQL).
      *
-     * @return UserEntry The created user entry (without password in attributes)
+     * @return UserEntry The created user entry with password omitted from
+     *         attributes
      *
      * @throws RuntimeException If the user already exists or on write failure
      */
@@ -46,7 +48,7 @@ interface UserLifecycleManager
      *
      * @param string $userId The user identifier to remove
      *
-     * @throws RuntimeException If the user does not exist or on write failure
+     * @throws RuntimeException If the user is missing or a write fails
      */
     public function removeUser(string $userId): void;
 
@@ -56,21 +58,21 @@ interface UserLifecycleManager
      * @param string $oldId The current user identifier
      * @param string $newId The new user identifier
      *
-     * @throws RuntimeException If oldId does not exist, newId already exists,
-     *         or on write failure
+     * @throws RuntimeException If oldId is missing, newId already exists, or a
+     *         write fails
      */
     public function renameUser(string $oldId, string $newId): void;
 
     /**
      * Update attributes of an existing user account.
      *
-     * Only the attributes present in the array are updated; others are left
-     * unchanged. If 'password' is included, it will be hashed before storage.
+     * Updates the attributes present in the array and preserves the remaining
+     * attributes. Hashes 'password' before storage if it is included.
      *
      * @param string $userId The user identifier to update
      * @param array<string, mixed> $attributes Backend-specific attributes to update
      *
-     * @throws RuntimeException If the user does not exist or on write failure
+     * @throws RuntimeException If the user is missing or a write fails
      */
     public function updateUser(string $userId, array $attributes): void;
 }

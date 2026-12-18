@@ -3,219 +3,227 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2026 The Horde Project (http://www.horde.org/)
  *
- * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
- *
+ * @author   Ralf Lang <ralf.lang@horde.org>
  * @author   Jon Parise <jon@horde.org>
- * @license  http://www.horde.org/licenses/lgpl21 LGPL-2.1
+ * @author   Marco Ferrante, University of Genova (I)
+ * @license http://www.horde.org/licenses/lgpl21 LGPL-2.1
  */
 
 namespace Horde\Auth;
 
 use DateTimeImmutable;
-use Horde_Ldap;
-use Horde_Ldap_Exception;
-use Horde_Ldap_Filter;
-use Horde_Ldap_Search;
+use Horde\Ldap\LdapBindContext;
+use Horde\Ldap\LdapClient;
+use Horde\Ldap\LdapDn;
+use Horde\Ldap\LdapEntry;
+use Horde\Ldap\LdapFilter;
+use Horde\Ldap\LdapPasswordBind;
+use Horde\Ldap\LdapQuery;
+use Horde\Ldap\LdapException;
 use RuntimeException;
 
 /**
- * Read-only LDAP authentication driver.
+ * LDAP authentication and directory driver using the Horde 6 LDAP client.
  *
- * Validates credentials by binding as the user and provides user directory
- * operations (exists, list, search). Does not modify the directory.
- *
- * For write operations (add/remove/rename users, password management),
- * use WritableLdap.
+ * The client carries the connection and paging implementation. This class
+ * supplies the Auth backend specific identity, capability and UserEntry mapping.
  */
-class Ldap implements CredentialProvider, UserDirectory
+class Ldap implements
+    CredentialValidator,
+    UserLookup,
+    UserList,
+    UserSearch,
+    CapabilityAware,
+    UserDirectory
 {
     /**
-     * @param Horde_Ldap $ldap Connected LDAP client (bound as service account)
-     * @param string $baseDn Base DN for user searches
-     * @param string $uidAttribute LDAP attribute containing the username
-     * @param array<string> $objectClass objectClass filter for user entries
-     * @param bool $activeDirectory Whether this is an Active Directory backend
-     * @param string|null $filter Custom LDAP filter string (overrides objectClass filter)
-     * @param string $backend Backend identifier for result objects
+     * @param string|LdapDn $baseDn Base DN for user searches
+     * @param list<string> $objectClass objectClass filter for user entries
+     * @param string|LdapFilter|null $filter Custom LDAP filter
      */
     public function __construct(
-        protected readonly Horde_Ldap $ldap,
-        protected readonly string $baseDn,
+        protected readonly LdapClient $ldap,
+        protected readonly string|LdapDn $baseDn,
+        protected readonly LdapBindContext $serviceBind,
         protected readonly string $uidAttribute = 'uid',
         protected readonly array $objectClass = ['posixAccount'],
-        protected readonly bool $activeDirectory = false,
-        protected readonly ?string $filter = null,
+        protected readonly string|LdapFilter|null $filter = null,
         protected readonly string $backend = 'ldap',
-    ) {}
+        protected readonly bool $sorted = true,
+        protected readonly int $pageSize = 500,
+    ) {
+        if ($this->pageSize < 1) {
+            throw new \InvalidArgumentException('LDAP page size must be positive');
+        }
+    }
 
     public function validate(string $userId, array $credentials): AuthResultSuccess|AuthResultFail
     {
         $timestamp = new DateTimeImmutable();
         $password = $credentials['password'] ?? '';
-
-        if ($password === '') {
+        if (!is_string($password) || $password === '') {
             return new AuthResultFail($this->backend, $timestamp, ['reason' => 'empty_password']);
         }
 
-        try {
-            $dn = $this->findUserDn($userId);
-        } catch (RuntimeException) {
+        $entry = $this->findUser($userId);
+        if ($entry === null) {
             return new AuthResultFail($this->backend, $timestamp, ['reason' => 'unknown_user']);
         }
 
         try {
-            $this->ldap->bind($dn, $password);
-            $this->rebindAsService();
-        } catch (Horde_Ldap_Exception $e) {
-            $this->rebindAsService();
+            $this->ldap->find(
+                $entry->dn(),
+                LdapPasswordBind::forDn((string) $entry->dn(), $password),
+                [$this->uidAttribute],
+            );
+        } catch (LdapException $e) {
             return new AuthResultFail($this->backend, $timestamp, [
                 'reason' => 'bad_credentials',
                 'ldap_error' => $e->getMessage(),
             ]);
         }
 
-        $metadata = ['dn' => $dn];
-        try {
-            $entry = $this->ldap->getEntry($dn);
-            /* Attribute names keep the case sent by the server. */
-            $attrs = array_change_key_case($entry->getValues(), CASE_LOWER);
-            if (isset($attrs['mail'])) {
-                $metadata['mail'] = is_array($attrs['mail']) ? $attrs['mail'][0] : $attrs['mail'];
-            }
-            foreach (['shadowLastChange', 'shadowMax', 'shadowWarning'] as $name) {
-                $value = $attrs[strtolower($name)] ?? null;
-                if (is_array($value)) {
-                    $value = $value[0] ?? null;
-                }
-                if (is_scalar($value) && is_numeric($value)) {
-                    $metadata[$name] = $value;
-                }
-            }
-        } catch (Horde_Ldap_Exception) {
-            // Non-critical — metadata is optional
-        }
-
-        return new AuthResultSuccess($this->backend, $timestamp, $dn, $metadata);
+        return new AuthResultSuccess(
+            $this->backend,
+            $timestamp,
+            (string) $entry->dn(),
+            $this->metadata($entry),
+        );
     }
 
     public function exists(string $userId): bool
     {
-        try {
-            $this->findUserDn($userId);
-            return true;
-        } catch (RuntimeException) {
-            return false;
-        }
+        return $this->findUser($userId) !== null;
     }
 
-    public function list(): iterable
+    public function list(int $offset = 0, ?int $limit = null): iterable
     {
-        $filter = $this->buildUserFilter();
-        $search = $this->ldap->search($this->baseDn, $filter, ['attributes' => [$this->uidAttribute, 'mail', 'cn']]);
-
-        foreach ($search as $entry) {
-            $attrs = $entry->getValues();
-            $uid = is_array($attrs[$this->uidAttribute] ?? null)
-                ? ($attrs[$this->uidAttribute][0] ?? '')
-                : ($attrs[$this->uidAttribute] ?? '');
-
-            if ($uid === '') {
-                continue;
-            }
-
-            yield new UserEntry($uid, $this->backend, $this->normalizeAttributes($attrs));
-        }
+        $this->validateRange($offset, $limit);
+        yield from $this->entries($this->userFilter(), $offset, $limit);
     }
 
-    public function search(string $query): iterable
+    public function search(string $query, int $offset = 0, ?int $limit = null): iterable
     {
-        $userFilter = $this->buildUserFilter();
-        $searchFilter = Horde_Ldap_Filter::create($this->uidAttribute, 'contains', $query);
-        $combined = Horde_Ldap_Filter::combine('and', [$userFilter, $searchFilter]);
-
-        $search = $this->ldap->search($this->baseDn, $combined, ['attributes' => [$this->uidAttribute, 'mail', 'cn']]);
-
-        foreach ($search as $entry) {
-            $attrs = $entry->getValues();
-            $uid = is_array($attrs[$this->uidAttribute] ?? null)
-                ? ($attrs[$this->uidAttribute][0] ?? '')
-                : ($attrs[$this->uidAttribute] ?? '');
-
-            if ($uid === '') {
-                continue;
-            }
-
-            yield new UserEntry($uid, $this->backend, $this->normalizeAttributes($attrs));
-        }
+        $this->validateRange($offset, $limit);
+        yield from $this->entries(
+            LdapFilter::allOf($this->userFilter(), LdapFilter::contains($this->uidAttribute, $query)),
+            $offset,
+            $limit,
+        );
     }
 
-    /**
-     * Find the DN for a given userId.
-     *
-     * @throws RuntimeException If user not found
-     */
-    protected function findUserDn(string $userId): string
+    public function getCapabilities(): CapabilitySet
     {
-        $filter = Horde_Ldap_Filter::combine('and', [
-            $this->buildUserFilter(),
-            Horde_Ldap_Filter::create($this->uidAttribute, 'equals', $userId),
+        return CapabilitySet::from([
+            Capability::CanAuthenticate,
+            Capability::CanCheckUserExists,
+            Capability::CanListAll,
+            Capability::CanListPaged,
+            Capability::CanSearchAll,
+            Capability::CanSearchPaged,
         ]);
-
-        $search = $this->ldap->search($this->baseDn, $filter, ['attributes' => ['dn']]);
-
-        if ($search->count() === 0) {
-            throw new RuntimeException("User '$userId' not found in LDAP");
-        }
-
-        return $search->current()->dn();
     }
 
     /**
-     * Build the LDAP filter for finding user entries.
+     * @return \Generator<int, UserEntry>
      */
-    protected function buildUserFilter(): Horde_Ldap_Filter
+    protected function entries(LdapFilter $filter, int $offset, ?int $limit): \Generator
     {
-        if ($this->filter !== null) {
-            return Horde_Ldap_Filter::parse($this->filter);
+        $query = LdapQuery::in($this->base())->where($filter)
+            ->select($this->uidAttribute, 'mail', 'cn', 'shadowLastChange', 'shadowMax', 'shadowWarning')
+            ->paged($this->pageSize);
+        if ($this->sorted) {
+            $query = $query->sortBy($this->uidAttribute);
         }
 
-        $filters = [];
-        foreach ($this->objectClass as $oc) {
-            $filters[] = Horde_Ldap_Filter::create('objectClass', 'equals', $oc);
+        $skipped = 0;
+        $yielded = 0;
+        foreach ($this->ldap->entries($query, $this->serviceBind) as $entry) {
+            $userId = $entry->first($this->uidAttribute);
+            if ($userId === null || $userId === '') {
+                continue;
+            }
+            if ($skipped < $offset) {
+                $skipped++;
+                continue;
+            }
+            if ($limit !== null && $yielded >= $limit) {
+                return;
+            }
+            $yielded++;
+            yield new UserEntry($userId, $this->backend, $this->directoryAttributes($entry));
+        }
+    }
+
+    protected function findUser(string $userId): ?LdapEntry
+    {
+        $query = LdapQuery::in($this->base())
+            ->where(LdapFilter::allOf($this->userFilter(), LdapFilter::equals($this->uidAttribute, $userId)))
+            ->select($this->uidAttribute, 'mail', 'cn', 'shadowLastChange', 'shadowMax', 'shadowWarning');
+
+        return $this->ldap->search($query, $this->serviceBind)->first();
+    }
+
+    protected function base(): LdapDn
+    {
+        return $this->baseDn instanceof LdapDn ? $this->baseDn : LdapDn::fromString($this->baseDn);
+    }
+
+    protected function userFilter(): LdapFilter
+    {
+        if ($this->filter instanceof LdapFilter) {
+            return $this->filter;
+        }
+        if (is_string($this->filter)) {
+            return LdapFilter::raw($this->filter);
+        }
+        if ($this->objectClass === []) {
+            return LdapFilter::any();
         }
 
-        return count($filters) === 1 ? $filters[0] : Horde_Ldap_Filter::combine('and', $filters);
+        return LdapFilter::allOf(
+            ...array_map(
+                static fn(string $class): LdapFilter => LdapFilter::objectClass($class),
+                $this->objectClass,
+            ),
+        );
     }
 
     /**
-     * Rebind as the service account after a user bind.
+     * @return array<string, mixed>
      */
-    protected function rebindAsService(): void
+    protected function metadata(LdapEntry $entry): array
     {
-        try {
-            $this->ldap->bind();
-        } catch (Horde_Ldap_Exception) {
-            // Best-effort rebind
-        }
+        return [
+            'dn' => (string) $entry->dn(),
+            ...$this->directoryAttributes($entry),
+        ];
     }
 
     /**
-     * Normalize multi-valued LDAP attributes to single values.
-     *
      * @return array<string, string>
      */
-    protected function normalizeAttributes(array $attrs): array
+    protected function directoryAttributes(LdapEntry $entry): array
     {
-        $normalized = [];
-        foreach ($attrs as $key => $value) {
-            if ($key === $this->uidAttribute || $key === 'userPassword') {
-                continue;
+        $attributes = [];
+        foreach (['mail', 'cn', 'shadowLastChange', 'shadowMax', 'shadowWarning'] as $name) {
+            $value = $entry->first($name);
+            if ($value !== null && ($name === 'mail' || is_numeric($value))) {
+                $attributes[$name] = $value;
+            } elseif ($value !== null && $name === 'cn') {
+                $attributes[$name] = $value;
             }
-            $normalized[$key] = is_array($value) ? ($value[0] ?? '') : $value;
         }
-        return $normalized;
+
+        return $attributes;
+    }
+
+    private function validateRange(int $offset, ?int $limit): void
+    {
+        if ($offset < 0 || ($limit !== null && $limit < 0)) {
+            throw new \InvalidArgumentException('Offset and limit must not be negative');
+        }
     }
 }

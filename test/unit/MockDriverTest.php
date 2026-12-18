@@ -7,7 +7,7 @@ namespace Horde\Auth\Test\Unit;
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
 use Horde\Auth\Mock;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\PasswordManager;
 use Horde\Auth\TransparentProvider;
 use Horde\Auth\UserDirectory;
@@ -30,7 +30,7 @@ class MockDriverTest extends BaseTestCase
     {
         $driver = $this->createDriver();
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
         $this->assertInstanceOf(TransparentProvider::class, $driver);
         $this->assertInstanceOf(UserDirectory::class, $driver);
         $this->assertInstanceOf(UserLifecycleManager::class, $driver);

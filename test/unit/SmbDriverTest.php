@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Smb;
 use Horde\Auth\Smbclient;
 use Horde\Auth\Test\BaseTestCase;
@@ -15,11 +15,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(Smbclient::class)]
 class SmbDriverTest extends BaseTestCase
 {
-    public function testSmbImplementsCredentialProvider(): void
+    public function testSmbImplementsCredentialValidator(): void
     {
         $driver = new Smb(hostspec: '192.168.1.1', domain: 'WORKGROUP');
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
     }
 
     public function testSmbRejectsEmptyPassword(): void
@@ -32,11 +32,11 @@ class SmbDriverTest extends BaseTestCase
         $this->assertSame('empty_password', $result->get('reason'));
     }
 
-    public function testSmbclientImplementsCredentialProvider(): void
+    public function testSmbclientImplementsCredentialValidator(): void
     {
         $driver = new Smbclient(hostspec: '192.168.1.1', domain: 'WORKGROUP');
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
     }
 
     public function testSmbclientRejectsEmptyPassword(): void

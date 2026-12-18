@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
  *
  * @author   Chuck Hagenbuch <chuck@horde.org>
  * @author   Michael Slusarz <slusarz@horde.org>
+ * @author   Ralf Lang <ralf.lang@horde.org>
  * @license  http://www.horde.org/licenses/lgpl21 LGPL-2.1
  */
 
@@ -18,7 +19,7 @@ namespace Horde\Auth;
 use DateTimeImmutable;
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\PasswordManager;
 use Horde\Auth\PasswordUtility;
 use Horde\Auth\TransparentProvider;
@@ -29,11 +30,27 @@ use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 
 /**
- * In-memory mock auth driver for testing.
+ * In memory mock auth driver for testing.
  *
  * Implements all auth interfaces. Stores users in a simple array.
  */
-class Mock implements CredentialProvider, TransparentProvider, UserDirectory, UserLifecycleManager, PasswordManager
+class Mock implements
+    CredentialValidator,
+    Transparent,
+    UserLookup,
+    UserList,
+    UserSearch,
+    UserCreate,
+    UserDelete,
+    UserRename,
+    UserUpdate,
+    PasswordChange,
+    PasswordReset,
+    TransparentProvider,
+    UserDirectory,
+    UserLifecycleManager,
+    PasswordManager,
+    CapabilityAware
 {
     /** @var array<string, array{password: string, attributes: array<string, mixed>}> */
     private array $users;
@@ -100,20 +117,28 @@ class Mock implements CredentialProvider, TransparentProvider, UserDirectory, Us
         return isset($this->users[$userId]);
     }
 
-    public function list(): iterable
+    public function list(int $offset = 0, ?int $limit = null): iterable
     {
-        foreach ($this->users as $userId => $data) {
+        $users = $this->users;
+        ksort($users, SORT_STRING);
+        foreach (array_slice($users, $offset, $limit, true) as $userId => $data) {
             yield new UserEntry($userId, $this->backend, $data['attributes']);
         }
     }
 
-    public function search(string $query): iterable
+    public function search(string $query, int $offset = 0, ?int $limit = null): iterable
     {
         $query = strtolower($query);
-        foreach ($this->users as $userId => $data) {
+        $users = $this->users;
+        ksort($users, SORT_STRING);
+        $matches = [];
+        foreach ($users as $userId => $data) {
             if (str_contains(strtolower($userId), $query)) {
-                yield new UserEntry($userId, $this->backend, $data['attributes']);
+                $matches[$userId] = $data;
             }
+        }
+        foreach (array_slice($matches, $offset, $limit, true) as $userId => $data) {
+            yield new UserEntry($userId, $this->backend, $data['attributes']);
         }
     }
 
@@ -192,5 +217,24 @@ class Mock implements CredentialProvider, TransparentProvider, UserDirectory, Us
         $this->users[$userId]['password'] = $newPassword;
 
         return $newPassword;
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([
+            Capability::CanAuthenticate,
+            Capability::CanAuthenticateTransparently,
+            Capability::CanCheckUserExists,
+            Capability::CanListAll,
+            Capability::CanListPaged,
+            Capability::CanSearchAll,
+            Capability::CanSearchPaged,
+            Capability::CanCreateUsers,
+            Capability::CanDeleteUsers,
+            Capability::CanRenameUsers,
+            Capability::CanUpdateUsers,
+            Capability::CanChangePassword,
+            Capability::CanResetPassword,
+        ]);
     }
 }

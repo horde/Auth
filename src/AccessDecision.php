@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -19,12 +19,12 @@ namespace Horde\Auth;
  * Immutable value object representing an access control decision.
  *
  * Three possible states:
- * - **allow**: proceed normally
- * - **deny**: block access (reason explains why: 'locked', 'hard_expired', etc.)
- * - **requireAction**: allow access but advise the caller that an action is
- *   needed (e.g. 'change_password' for soft expiration)
+ * - allow: Go ahead
+ * - deny: Block access with a reason field
+ * - requireAction: Allow access and advise the caller. Use this for soft
+ *   expiration or a soft 2FA policy.
  *
- * Construct via named constructors: allow(), deny(), requireAction().
+ * Best construct via named constructor static methods allow(), deny(), requireAction().
  */
 class AccessDecision
 {
@@ -40,7 +40,7 @@ class AccessDecision
     ) {}
 
     /**
-     * Create an "allow" decision — proceed normally.
+     * Create an "allow" decision.
      */
     public static function allow(): self
     {
@@ -48,12 +48,10 @@ class AccessDecision
     }
 
     /**
-     * Create a "deny" decision — block access entirely.
+     * Create a "deny" decision.
      *
-     * @param string $reason Machine-readable reason code (e.g. 'locked',
-     *        'hard_expired', 'rate_limited')
-     * @param array<string, mixed> $metadata Additional context (e.g.
-     *        ['locked_until' => DateTimeImmutable, 'attempts' => 5])
+     * @param string $reason Machine readable reason code such as 'locked', 'hard_expired' or 'rate_limited'
+     * @param array<string, mixed> $metadata Additional context similar to PSR Log bag of attributes ['locked_until' => DateTimeImmutable, 'attempts' => 5])
      */
     public static function deny(string $reason, array $metadata = []): self
     {
@@ -61,9 +59,9 @@ class AccessDecision
     }
 
     /**
-     * Create a "require action" decision — allow but advise a needed step.
+     * Create a "require action" decision.
      *
-     * @param string $action Machine-readable action code (e.g. 'change_password')
+     * @param string $action Machine readable action code such as 'change_password'
      * @param array<string, mixed> $metadata Additional context (e.g.
      *        ['expired_at' => DateTimeImmutable])
      */
@@ -88,7 +86,7 @@ class AccessDecision
     }
 
     /**
-     * @return string|null The denial reason code, or null if not denied
+     * @return string|null The denial reason code, or null for another decision.
      */
     public function getReason(): ?string
     {
@@ -96,7 +94,7 @@ class AccessDecision
     }
 
     /**
-     * @return string|null The required action code, or null if no action needed
+     * @return string|null The required action code. Null indicates no required action.
      */
     public function getAction(): ?string
     {

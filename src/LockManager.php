@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -18,14 +18,14 @@ namespace Horde\Auth;
 use DateTimeImmutable;
 
 /**
- * Manages account-level locks (independent of authentication backend).
+ * Manages account level locks.
  *
  * Locks prevent authentication attempts from reaching the credential
- * provider. They can be time-limited (auto-expire after a duration) or
+ * provider. They can be time limited (auto expire after a duration) or
  * permanent (require explicit admin unlock).
  *
- * Implementations range from in-memory (testing) to database or
- * distributed-lock backends (production).
+ * Possible implementations range from In Memory (testing) to database or
+ * distributed lock backends (production).
  */
 interface LockManager
 {
@@ -33,7 +33,7 @@ interface LockManager
      * Lock a user account.
      *
      * If the user is already locked, the lock is replaced with the new
-     * duration (effectively extending or shortening it).
+     * duration effectively extending or shortening it.
      *
      * @param string $userId The user to lock
      * @param int $duration Seconds until auto-unlock (0 = permanent lock)
@@ -43,7 +43,7 @@ interface LockManager
     /**
      * Unlock a user account.
      *
-     * No-op if the user is not currently locked.
+     * Unlocking an already unlocked account leaves its state unchanged.
      *
      * @param string $userId The user to unlock
      */
@@ -52,7 +52,7 @@ interface LockManager
     /**
      * Check whether a user account is currently locked.
      *
-     * Time-limited locks that have expired return false.
+     * Expired time-limited locks count as unlocked.
      *
      * @param string $userId The user to check
      *
@@ -63,12 +63,12 @@ interface LockManager
     /**
      * Get detailed lock information for a user.
      *
-     * Returns null if the user is not locked (including expired locks).
+     * Returns null for an unlocked user, including a user with an expired lock.
      *
      * @param string $userId The user to query
      *
      * @return array{locked_at: DateTimeImmutable, expires_at: ?DateTimeImmutable}|null
-     *         Lock details, or null if not locked. expires_at is null for
+     *         Lock details or null for an unlocked user. expires_at is null for
      *         permanent locks.
      */
     public function getLockInfo(string $userId): ?array;

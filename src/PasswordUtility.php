@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -18,7 +18,7 @@ namespace Horde\Auth;
 use InvalidArgumentException;
 
 /**
- * Password hashing, generation, and policy validation utilities.
+ * Utilities for password hashing, generation, and policy validation.
  */
 class PasswordUtility
 {
@@ -31,7 +31,8 @@ class PasswordUtility
      * Hash a password using the specified algorithm.
      *
      * @param string $plaintext The password to hash
-     * @param string $algorithm Hashing algorithm (md5-hex, sha, ssha, crypt-blowfish, etc.)
+     * @param string $algorithm Hashing algorithm such as md5-hex, sha, ssha,
+     *        or crypt-blowfish
      * @param string $salt Optional salt (generated if empty)
      * @param bool $showEncrypt Prepend encryption tag ({SHA}, {SSHA}, etc.)
      */

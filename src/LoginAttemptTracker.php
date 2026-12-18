@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -18,12 +18,12 @@ namespace Horde\Auth;
 /**
  * Tracks failed login attempts for a user.
  *
- * Used by lockout policies to count consecutive failures and decide when
+ * Used by lockout policies to count consecutive failures and decide if
  * to trigger an auto-lock. Implementations range from in-memory (testing)
  * to database-backed (production).
  *
  * The counter represents consecutive failures since the last successful
- * login — a successful login resets the counter to zero.
+ * login. A successful login resets the counter to zero.
  */
 interface LoginAttemptTracker
 {
@@ -41,7 +41,7 @@ interface LoginAttemptTracker
      *
      * @param string $userId The user to check
      *
-     * @return int Number of consecutive failures (0 = no recent failures)
+     * @return int Number of consecutive failures (0 = clear counter)
      */
     public function getFailureCount(string $userId): int;
 

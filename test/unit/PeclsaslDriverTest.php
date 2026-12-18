@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Peclsasl;
 use Horde\Auth\Test\BaseTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -13,11 +13,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(Peclsasl::class)]
 class PeclsaslDriverTest extends BaseTestCase
 {
-    public function testImplementsCredentialProvider(): void
+    public function testImplementsCredentialValidator(): void
     {
         $driver = new Peclsasl();
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
     }
 
     public function testRejectsEmptyPassword(): void

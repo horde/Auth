@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -21,7 +21,8 @@ use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
 
 /**
- * Null policy: always allows. For testing or when access policy is disabled.
+ * Null policy always allows access. Use it for testing or disabled access
+ * policy.
  */
 class NullPolicy implements AccessPolicy
 {

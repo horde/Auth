@@ -50,7 +50,7 @@ class PasswordPolicyTest extends BaseTestCase
     {
         $policy = new PasswordPolicy(minLength: 10);
 
-        // readonly properties cannot be modified — this verifies the contract
+        // readonly properties cannot be modified
         $reflection = new ReflectionClass($policy);
         foreach ($reflection->getProperties() as $property) {
             $this->assertTrue($property->isReadOnly());

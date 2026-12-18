@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -23,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * Grants access based on client IP address matching configured CIDR blocks.
  * The "userId" is set to the matching CIDR block.
  */
-class Ipbasic implements TransparentProvider
+class Ipbasic implements Transparent, CapabilityAware
 {
     /** @var list<string> */
     private readonly array $blocks;
@@ -79,5 +79,10 @@ class Ipbasic implements TransparentProvider
         }
 
         return ($ip >> (32 - $bits)) === ($network >> (32 - $bits));
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticateTransparently]);
     }
 }

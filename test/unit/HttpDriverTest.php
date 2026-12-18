@@ -6,7 +6,7 @@ namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Http;
 use Horde\Auth\TransparentProvider;
 use Horde\Auth\Test\BaseTestCase;
@@ -28,7 +28,7 @@ class HttpDriverTest extends BaseTestCase
         $driver = new Http();
 
         $this->assertInstanceOf(TransparentProvider::class, $driver);
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
     }
 
     public function testExtractIdentityFromAuthHeaders(): void

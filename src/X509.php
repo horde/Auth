@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 2013-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2013-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -22,16 +22,16 @@ use RuntimeException;
  * X.509 client certificate transparent authentication driver.
  *
  * Extracts identity from a client certificate presented via TLS.
- * Reads certificate data from server params (set by the web server).
+ * Reads certificate data from server params set by the web server.
  * Optionally validates certificate purpose and subject fields.
  */
-class X509 implements TransparentProvider
+class X509 implements Transparent, CapabilityAware
 {
     /**
      * @param string $usernameField Server param holding the username (e.g. email from cert subject)
      * @param string $certificateField Server param holding the PEM certificate
      * @param bool $ignorePurpose Skip X509_PURPOSE check (default true for broad compat)
-     * @param array<string, string> $filter Subject fields that must match (key:subkey => value)
+     * @param array<string, string> $filter Subject fields which must match (key:subkey => value)
      */
     public function __construct(
         private readonly string $usernameField = 'SSL_CLIENT_S_DN_CN',
@@ -107,5 +107,10 @@ class X509 implements TransparentProvider
             }
         }
         return true;
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticateTransparently]);
     }
 }

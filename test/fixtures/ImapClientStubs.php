@@ -5,7 +5,7 @@
  *
  * These exist so unit tests can mock IMAP client types without requiring
  * horde/imap_client as a dev dependency. The Auth package only depends on
- * the interfaces (which are thin), not the socket implementation.
+ * the interfaces (which are thin).
  */
 
 declare(strict_types=1);

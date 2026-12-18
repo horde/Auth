@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -21,12 +21,11 @@ use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
 
 /**
- * Compound policy: chains multiple AccessPolicy implementations in order.
+ * Compound policy: Chains multiple AccessPolicy implementations in order.
  *
- * For both preAuth and postAuth:
- * - First deny wins (short-circuits remaining policies)
- * - If no deny, first requireAction wins
- * - If neither, returns allow
+ * For preAuth and postAuth the first deny wins. If every policy allows
+ * access, the first requireAction decision wins. The result is allow if all
+ * policies allow access.
  */
 class CompoundPolicy implements AccessPolicy
 {

@@ -2,224 +2,141 @@
 
 declare(strict_types=1);
 
+/**
+ * Copyright 2026 The Horde Project (http://www.horde.org/)
+ *
+ * @author   Ralf Lang <ralf.lang@horde.org>
+ * @license http://www.horde.org/licenses/lgpl21 LGPL-2.1
+ */
+
 namespace Horde\Auth\Test;
 
-use DateTimeImmutable;
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\Capability;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Ldap;
-use Horde\Auth\UserDirectory;
 use Horde\Auth\UserEntry;
-use Horde_Ldap;
-use Horde_Ldap_Entry;
-use Horde_Ldap_Exception;
-use Horde_Ldap_Filter;
-use Horde_Ldap_Search;
+use Horde\Auth\Test\Fixtures\ModernLdapAdapter;
+use Horde\Ldap\LdapClient;
+use Horde\Ldap\LdapConnection;
+use Horde\Ldap\LdapConnectionConfig;
+use Horde\Ldap\LdapDn;
+use Horde\Ldap\LdapEntry;
+use Horde\Ldap\LdapPasswordBind;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
-use ArrayIterator;
 
 #[CoversClass(Ldap::class)]
 class NewLdapTest extends TestCase
 {
-    private Horde_Ldap $ldapMock;
+    private ModernLdapAdapter $adapter;
+    private LdapPasswordBind $bind;
 
     protected function setUp(): void
     {
-        $this->ldapMock = $this->createMock(Horde_Ldap::class);
+        $this->adapter = new ModernLdapAdapter([
+            new LdapEntry(LdapDn::fromString('uid=bob,dc=example,dc=com'), [
+                'objectClass' => ['posixAccount'],
+                'uid' => ['bob'],
+                'mail' => ['bob@example.com'],
+            ]),
+            new LdapEntry(LdapDn::fromString('uid=alice,dc=example,dc=com'), [
+                'objectClass' => ['posixAccount'],
+                'uid' => ['alice'],
+                'mail' => ['alice@example.com'],
+                'shadowMax' => ['90'],
+            ]),
+        ]);
+        $this->bind = LdapPasswordBind::forDn('cn=service,dc=example,dc=com', 'service');
     }
 
-    private function makeDriver(array $overrides = []): Ldap
+    private function driver(): Ldap
     {
         return new Ldap(
-            ldap: $overrides['ldap'] ?? $this->ldapMock,
-            baseDn: $overrides['baseDn'] ?? 'dc=example,dc=com',
-            uidAttribute: $overrides['uidAttribute'] ?? 'uid',
-            objectClass: $overrides['objectClass'] ?? ['posixAccount'],
-            activeDirectory: $overrides['activeDirectory'] ?? false,
-            filter: $overrides['filter'] ?? null,
-            backend: $overrides['backend'] ?? 'ldap',
+            ldap: LdapClient::over(
+                new LdapConnection(
+                    $this->adapter,
+                    LdapConnectionConfig::forHost('localhost'),
+                ),
+            ),
+            baseDn: 'dc=example,dc=com',
+            serviceBind: $this->bind,
         );
     }
 
-    public function testImplementsCorrectInterfaces(): void
+    public function testUsesModernCredentialAndDirectoryCapabilities(): void
     {
-        $driver = $this->makeDriver();
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
-        $this->assertInstanceOf(UserDirectory::class, $driver);
+        $driver = $this->driver();
+
+        self::assertInstanceOf(CredentialValidator::class, $driver);
+        self::assertTrue($driver->getCapabilities()->has(Capability::CanListPaged));
+        self::assertTrue($driver->getCapabilities()->has(Capability::CanSearchPaged));
     }
 
-    public function testValidateReturnsFailOnEmptyPassword(): void
+    public function testValidatesWithUserBindAndReturnsMetadata(): void
     {
-        $driver = $this->makeDriver();
-        $result = $driver->validate('alice', ['password' => '']);
+        $result = $this->driver()->validate('alice', ['password' => 'secret']);
 
-        $this->assertInstanceOf(AuthResultFail::class, $result);
-        $this->assertSame('empty_password', $result->get('reason'));
+        self::assertInstanceOf(AuthResultSuccess::class, $result);
+        self::assertSame('uid=alice,dc=example,dc=com', $result->getNativeKey());
+        self::assertSame('alice@example.com', $result->get('mail'));
+        self::assertSame('90', $result->get('shadowMax'));
     }
 
-    public function testValidateReturnsFailWhenUserNotFound(): void
+    public function testInvalidCredentialsAndUnknownUsersFail(): void
     {
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(0);
+        $driver = $this->driver();
 
-        $this->ldapMock->method('search')->willReturn($search);
+        $bad = $driver->validate('alice', ['password' => 'wrong']);
+        self::assertInstanceOf(AuthResultFail::class, $bad);
+        self::assertSame('bad_credentials', $bad->get('reason'));
 
-        $driver = $this->makeDriver();
-        $result = $driver->validate('nobody', ['password' => 'secret']);
-
-        $this->assertInstanceOf(AuthResultFail::class, $result);
-        $this->assertSame('unknown_user', $result->get('reason'));
+        $missing = $driver->validate('missing', ['password' => 'secret']);
+        self::assertInstanceOf(AuthResultFail::class, $missing);
+        self::assertSame('unknown_user', $missing->get('reason'));
     }
 
-    public function testValidateReturnsFailOnBadCredentials(): void
+    public function testListSearchExistenceAndPaging(): void
     {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=alice,dc=example,dc=com');
+        $driver = $this->driver();
 
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
+        self::assertTrue($driver->exists('alice'));
+        self::assertFalse($driver->exists('missing'));
+        self::assertSame(['alice', 'bob'], $this->ids($driver->list()));
+        self::assertSame(['alice'], $this->ids($driver->search('ali')));
+        self::assertSame(['bob'], $this->ids($driver->list(1, 1)));
+    }
 
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $bindCallCount = 0;
-        $this->ldapMock->method('bind')->willReturnCallback(
-            function (?string $dn = null, ?string $password = null) use (&$bindCallCount): bool {
-                $bindCallCount++;
-                if ($dn !== null && $password !== null) {
-                    throw new Horde_Ldap_Exception('Invalid credentials');
-                }
-                return true;
-            }
+    public function testUsesNativeLdapPaging(): void
+    {
+        $driver = new Ldap(
+            ldap: LdapClient::over(new LdapConnection(
+                $this->adapter,
+                LdapConnectionConfig::forHost('localhost'),
+            )),
+            baseDn: 'dc=example,dc=com',
+            serviceBind: $this->bind,
+            pageSize: 1,
         );
 
-        $driver = $this->makeDriver();
-        $result = $driver->validate('alice', ['password' => 'wrong']);
-
-        $this->assertInstanceOf(AuthResultFail::class, $result);
-        $this->assertSame('bad_credentials', $result->get('reason'));
+        self::assertSame(['alice', 'bob'], $this->ids($driver->list()));
+        self::assertGreaterThanOrEqual(2, count(array_filter(
+            $this->adapter->calls,
+            static fn(string $call): bool => $call === 'search',
+        )));
     }
 
-    public function testValidateReturnsSuccessWithMetadata(): void
+    /**
+     * @param iterable<UserEntry> $entries
+     * @return list<string>
+     */
+    private function ids(iterable $entries): array
     {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=alice,dc=example,dc=com');
-        $entry->method('getValues')->willReturn([
-            'uid' => ['alice'],
-            'mail' => ['alice@example.com'],
-            'shadowLastChange' => '19000',
-            'shadowMax' => '90',
-        ]);
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->method('bind')->willReturn(true);
-        $this->ldapMock->method('getEntry')->willReturn($entry);
-
-        $driver = $this->makeDriver();
-        $result = $driver->validate('alice', ['password' => 'correct']);
-
-        $this->assertInstanceOf(AuthResultSuccess::class, $result);
-        $this->assertSame('uid=alice,dc=example,dc=com', $result->getNativeKey());
-        $this->assertSame('alice@example.com', $result->get('mail'));
-        $this->assertSame('19000', $result->get('shadowLastChange'));
-        $this->assertSame('90', $result->get('shadowMax'));
-    }
-
-    public function testValidateReadsShadowMetadataCaseInsensitively(): void
-    {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('getValues')->willReturn([
-            'uid' => ['alice'],
-            'shadowlastchange' => ['19000'],
-            'SHADOWMAX' => ['90'],
-            'shadowWarning' => ['bogus'],
-        ]);
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-        $this->ldapMock->method('bind')->willReturn(true);
-        $this->ldapMock->method('getEntry')->willReturn($entry);
-
-        $result = $this->makeDriver()->validate('alice', ['password' => 'correct']);
-
-        $this->assertInstanceOf(AuthResultSuccess::class, $result);
-        $this->assertSame('19000', $result->get('shadowLastChange'));
-        $this->assertSame('90', $result->get('shadowMax'));
-        $this->assertNull($result->get('shadowWarning'));
-    }
-
-    public function testExistsReturnsTrueWhenFound(): void
-    {
-        $entry = $this->createMock(Horde_Ldap_Entry::class);
-        $entry->method('dn')->willReturn('uid=alice,dc=example,dc=com');
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(1);
-        $search->method('current')->willReturn($entry);
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-        $this->assertTrue($driver->exists('alice'));
-    }
-
-    public function testExistsReturnsFalseWhenNotFound(): void
-    {
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('count')->willReturn(0);
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-        $this->assertFalse($driver->exists('nobody'));
-    }
-
-    public function testListYieldsUserEntries(): void
-    {
-        $entry1 = $this->createMock(Horde_Ldap_Entry::class);
-        $entry1->method('getValues')->willReturn(['uid' => ['alice'], 'mail' => ['alice@test.com']]);
-
-        $entry2 = $this->createMock(Horde_Ldap_Entry::class);
-        $entry2->method('getValues')->willReturn(['uid' => ['bob'], 'cn' => ['Bob Smith']]);
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('getIterator')->willReturn(new ArrayIterator([$entry1, $entry2]));
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-        $entries = iterator_to_array($driver->list());
-
-        $this->assertCount(2, $entries);
-        $this->assertSame('alice', $entries[0]->getUserId());
-        $this->assertSame('bob', $entries[1]->getUserId());
-        $this->assertSame('alice@test.com', $entries[0]->get('mail'));
-    }
-
-    public function testSearchFiltersResults(): void
-    {
-        $entry1 = $this->createMock(Horde_Ldap_Entry::class);
-        $entry1->method('getValues')->willReturn(['uid' => ['alice']]);
-
-        $search = $this->createMock(Horde_Ldap_Search::class);
-        $search->method('getIterator')->willReturn(new ArrayIterator([$entry1]));
-
-        $this->ldapMock->method('search')->willReturn($search);
-
-        $driver = $this->makeDriver();
-        $entries = iterator_to_array($driver->search('ali'));
-
-        $this->assertCount(1, $entries);
-        $this->assertSame('alice', $entries[0]->getUserId());
+        $ids = [];
+        foreach ($entries as $entry) {
+            $ids[] = $entry->getUserId();
+        }
+        return $ids;
     }
 }

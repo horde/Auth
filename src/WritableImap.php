@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -26,15 +26,24 @@ use Horde\Imap\Client\SecureMode;
 use RuntimeException;
 
 /**
- * Writable IMAP authentication driver with mailbox-based user management.
+ * Writable IMAP authentication driver with mailbox based user management.
  *
- * Extends the credential-only Imap driver with user lifecycle operations:
- * creating a user's personal mailbox, setting ACLs, removing mailboxes,
+ * Extends the Imap driver with user lifecycle operations:
+ * Creating a user's personal mailbox, setting ACLs, removing mailboxes,
  * and listing users by enumerating mailboxes under a hierarchy prefix.
  *
- * Requires admin credentials and a server that supports ACL (RFC 4314).
+ * Requires admin credentials and a server which supports ACL (RFC 4314).
  */
-class WritableImap extends Imap implements UserDirectory, UserLifecycleManager
+class WritableImap extends Imap implements
+    UserLookup,
+    UserList,
+    UserSearch,
+    UserCreate,
+    UserDelete,
+    UserRename,
+    UserUpdate,
+    UserDirectory,
+    UserLifecycleManager
 {
     private ?ImapProtocol $adminClient = null;
 
@@ -56,6 +65,7 @@ class WritableImap extends Imap implements UserDirectory, UserLifecycleManager
         private readonly string $adminUser = '',
         private readonly string $adminPassword = '',
         private readonly string $userHierarchy = 'user.',
+        private readonly bool $sorted = true,
     ) {
         if ($adminUser === '' || $adminPassword === '') {
             throw new RuntimeException(
@@ -83,8 +93,9 @@ class WritableImap extends Imap implements UserDirectory, UserLifecycleManager
     /**
      * @return iterable<UserEntry>
      */
-    public function list(): iterable
+    public function list(int $offset = 0, ?int $limit = null): iterable
     {
+        $this->validateRange($offset, $limit);
         $admin = $this->getAdminClient();
         $pattern = $this->userHierarchy . '*';
 
@@ -105,18 +116,26 @@ class WritableImap extends Imap implements UserDirectory, UserLifecycleManager
             }
         }
 
-        return $entries;
+        if ($this->sorted) {
+            usort($entries, static fn(UserEntry $a, UserEntry $b): int => strcmp(
+                $a->getUserId(),
+                $b->getUserId(),
+            ));
+        }
+
+        return array_slice($entries, $offset, $limit);
     }
 
-    public function search(string $query): iterable
+    public function search(string $query, int $offset = 0, ?int $limit = null): iterable
     {
+        $this->validateRange($offset, $limit);
         $entries = [];
         foreach ($this->list() as $entry) {
             if (str_contains($entry->getUserId(), $query)) {
                 $entries[] = $entry;
             }
         }
-        return $entries;
+        return array_slice($entries, $offset, $limit);
     }
 
     public function addUser(string $userId, array $attributes = []): UserEntry
@@ -223,5 +242,28 @@ class WritableImap extends Imap implements UserDirectory, UserLifecycleManager
 
         $this->adminClient = $client;
         return $this->adminClient;
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([
+            Capability::CanAuthenticate,
+            Capability::CanCheckUserExists,
+            Capability::CanListAll,
+            Capability::CanListPaged,
+            Capability::CanSearchAll,
+            Capability::CanSearchPaged,
+            Capability::CanCreateUsers,
+            Capability::CanDeleteUsers,
+            Capability::CanRenameUsers,
+            Capability::CanUpdateUsers,
+        ]);
+    }
+
+    private function validateRange(int $offset, ?int $limit): void
+    {
+        if ($offset < 0 || ($limit !== null && $limit < 0)) {
+            throw new \InvalidArgumentException('Offset and limit must not be negative');
+        }
     }
 }

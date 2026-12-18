@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Copyright 2002-2026 Ronnie Garcia <ronnie@mk2.net>
- * Copyright 2002-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2002-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -30,10 +30,26 @@ use RuntimeException;
  *   \P = quoted hashed password
  *   \O = quoted old userId (for rename)
  *
- * Implements interfaces conditionally based on which queries are configured.
- * Always implements CredentialProvider (query_auth required).
+ * Implements interfaces for configured queries. CredentialValidator is always
+ * available because query_auth is required.
  */
-class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManager, PasswordManager
+class Customsql implements
+    CredentialValidator,
+    UserLookup,
+    UserList,
+    UserSearch,
+    UserCreate,
+    UserDelete,
+    UserRename,
+    UserUpdate,
+    PasswordChange,
+    PasswordReset,
+    PasswordHashReceive,
+    PasswordHashExpose,
+    CapabilityAware,
+    UserDirectory,
+    UserLifecycleManager,
+    PasswordManager
 {
     public function __construct(
         private readonly DbAdapter $db,
@@ -48,6 +64,9 @@ class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManag
         private readonly string $queryExists = '',
         private readonly string $queryGetpw = '',
         private readonly string $backend = 'customsql',
+        private readonly bool $sorted = true,
+        private readonly bool $canReceivePasswordHash = false,
+        private readonly bool $canExposePasswordHash = false,
     ) {}
 
     public function validate(string $userId, array $credentials): AuthResultSuccess|AuthResultFail
@@ -96,8 +115,9 @@ class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManag
         }
     }
 
-    public function list(): iterable
+    public function list(int $offset = 0, ?int $limit = null): iterable
     {
+        $this->validateRange($offset, $limit);
         if ($this->queryList === '') {
             throw new RuntimeException('list() not supported: query_list not configured');
         }
@@ -108,18 +128,27 @@ class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManag
             throw new RuntimeException('Database error listing users: ' . $e->getMessage(), 0, $e);
         }
 
-        foreach ($users as $userId) {
+        $users = array_map('strval', $users);
+        if ($this->sorted) {
+            sort($users, SORT_STRING);
+        }
+        foreach (array_slice($users, $offset, $limit) as $userId) {
             yield new UserEntry($userId, $this->backend);
         }
     }
 
-    public function search(string $query): iterable
+    public function search(string $query, int $offset = 0, ?int $limit = null): iterable
     {
+        $this->validateRange($offset, $limit);
         $query = strtolower($query);
+        $entries = [];
         foreach ($this->list() as $entry) {
             if (str_contains(strtolower($entry->getUserId()), $query)) {
-                yield $entry;
+                $entries[] = $entry;
             }
+        }
+        foreach (array_slice($entries, $offset, $limit) as $entry) {
+            yield $entry;
         }
     }
 
@@ -235,6 +264,76 @@ class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManag
         return $newPassword;
     }
 
+    public function receivePasswordHash(string $userId, string $passwordHash): void
+    {
+        if (!$this->canReceivePasswordHash) {
+            throw new UnsupportedCapabilityException('Password hash receiving is not enabled');
+        }
+        if ($this->queryUpdate === '') {
+            throw new UnsupportedCapabilityException('Password hash receiving requires query_update');
+        }
+
+        $query = str_replace(
+            ['\O', '\L', '\P'],
+            [
+                $this->db->quoteString($userId),
+                $this->db->quoteString($userId),
+                $this->db->quoteString($passwordHash),
+            ],
+            $this->queryUpdate,
+        );
+        $this->db->update($query);
+    }
+
+    public function exposePasswordHash(string $userId): string
+    {
+        if (!$this->canExposePasswordHash) {
+            throw new UnsupportedCapabilityException('Password hash exposure is not enabled');
+        }
+        if ($this->queryGetpw === '') {
+            throw new UnsupportedCapabilityException('Password hash exposure requires query_getpw');
+        }
+        return $this->getStoredPassword($userId);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        $capabilities = [];
+        if ($this->queryAuth !== '') {
+            $capabilities[] = Capability::CanAuthenticate;
+        }
+        if ($this->queryExists !== '') {
+            $capabilities[] = Capability::CanCheckUserExists;
+        }
+        if ($this->queryList !== '') {
+            $capabilities[] = Capability::CanListAll;
+            $capabilities[] = Capability::CanListPaged;
+            $capabilities[] = Capability::CanSearchAll;
+            $capabilities[] = Capability::CanSearchPaged;
+        }
+        if ($this->queryAdd !== '') {
+            $capabilities[] = Capability::CanCreateUsers;
+        }
+        if ($this->queryRemove !== '') {
+            $capabilities[] = Capability::CanDeleteUsers;
+        }
+        if ($this->queryUpdate !== '') {
+            $capabilities[] = Capability::CanRenameUsers;
+            $capabilities[] = Capability::CanUpdateUsers;
+            $capabilities[] = Capability::CanChangePassword;
+        }
+        if ($this->queryResetpassword !== '') {
+            $capabilities[] = Capability::CanResetPassword;
+        }
+        if ($this->canReceivePasswordHash && $this->queryUpdate !== '') {
+            $capabilities[] = Capability::CanReceivePasswordHash;
+        }
+        if ($this->canExposePasswordHash && $this->queryGetpw !== '') {
+            $capabilities[] = Capability::CanExposePasswordHash;
+        }
+        return CapabilitySet::from($capabilities);
+    }
+
     private function getStoredPassword(string $userId): string
     {
         if ($this->queryGetpw === '') {
@@ -247,6 +346,13 @@ class Customsql implements CredentialProvider, UserDirectory, UserLifecycleManag
             return (string) ($this->db->selectValue($query) ?? '');
         } catch (Exception) {
             return '';
+        }
+    }
+
+    private function validateRange(int $offset, ?int $limit): void
+    {
+        if ($offset < 0 || ($limit !== null && $limit < 0)) {
+            throw new \InvalidArgumentException('Offset and limit must not be negative');
         }
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Ftp;
 use Horde\Auth\Test\BaseTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,11 +15,11 @@ use ReflectionClass;
 #[CoversClass(Ftp::class)]
 class FtpDriverTest extends BaseTestCase
 {
-    public function testImplementsCredentialProvider(): void
+    public function testImplementsCredentialValidator(): void
     {
         $driver = new Ftp();
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
     }
 
     public function testValidateRejectsEmptyPassword(): void

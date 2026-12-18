@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -29,17 +29,16 @@ use RuntimeException;
  * IMAP credential validation driver.
  *
  * Authenticates a user by attempting an IMAP login with the supplied
- * credentials. This driver is stateless — it creates a fresh connection
+ * credentials. This driver is stateless and creates a fresh connection
  * for each validation attempt.
  *
- * For user management (mailbox-based create/remove/list), use WritableImap.
+ * WritableImap provides mailbox-based user management.
  */
-class Imap implements CredentialProvider
+class Imap implements CredentialValidator, CapabilityAware
 {
     /**
      * @param Closure(ConnectionConfig): MailboxProtocol $clientFactory Factory returning a
-     *        MailboxProtocol given a ConnectionConfig. This allows the Auth package to stay
-     *        decoupled from any specific IMAP socket implementation.
+     *        MailboxProtocol given a ConnectionConfig.
      * @param string $hostspec IMAP server hostname or IP
      * @param SecureMode $secure Transport security mode
      * @param int|null $port Server port (null = auto based on SecureMode)
@@ -96,5 +95,10 @@ class Imap implements CredentialProvider
         );
 
         return ($this->clientFactory)($config);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticate]);
     }
 }

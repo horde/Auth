@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -23,7 +23,7 @@ use RuntimeException;
  *
  * Validates credentials by attempting an FTP login to a configured server.
  */
-class Ftp implements CredentialProvider
+class Ftp implements CredentialValidator, CapabilityAware
 {
     public function __construct(
         private readonly string $host = 'localhost',
@@ -57,5 +57,10 @@ class Ftp implements CredentialProvider
         }
 
         return new AuthResultSuccess('ftp', $timestamp, $userId);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticate]);
     }
 }

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -22,16 +22,17 @@ use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
 
 /**
- * Password expiration policy: enforces soft and hard expiration from metadata.
+ * Password expiration policy enforcing soft and hard expiration from metadata.
  *
- * Reads 'soft_expiration' and 'hard_expiration' timestamps from
- * AuthResultSuccess metadata (as set by SQL, LDAP, or other drivers).
+ * Reads 'soft_expiration' and 'hard_expiration' timestamps from successful
+ * authentication metadata.
  *
- * - Hard expiration: denies access entirely (password must be reset by admin)
- * - Soft expiration: allows access but advises 'change_password' action
+ * Hard expiration denies access and requires an administrator or a password
+ * recovery flow to reset the password.
+ * Soft expiration allows access and advises the 'change_password' action.
  *
- * Pre-auth: always allows (expiration needs authentication result metadata).
- * Post-auth: inspects metadata on success to enforce expiration.
+ * preAuth returns allow because expiration metadata arrives with the
+ * authentication result. postAuth inspects successful authentication metadata.
  */
 class ExpirationPolicy implements AccessPolicy
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Copyright 1997-2026 Rasmus Lerdorf <rasmus@php.net>
- * Copyright 2002-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2002-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -25,7 +25,7 @@ use RuntimeException;
 /**
  * Writable passwd file authentication driver.
  *
- * Extends the read-only Passwd driver with user lifecycle and password
+ * Extends the read only Passwd driver with user lifecycle and password
  * management. Uses file locking for safe concurrent access and atomic
  * writes via temp file + rename.
  */

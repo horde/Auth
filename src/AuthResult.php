@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -20,8 +20,8 @@ use DateTimeImmutable;
 /**
  * Base class for authentication results.
  *
- * Carries the backend identifier and timestamp common to both
- * success and failure outcomes.
+ * Carries the backend identifier and validation timestamp shared by success
+ * and failure outcomes.
  */
 abstract class AuthResult
 {

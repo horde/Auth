@@ -6,7 +6,8 @@ namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\Capability;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Customsql;
 use Horde\Auth\PasswordManager;
 use Horde\Auth\UserDirectory;
@@ -37,7 +38,7 @@ class CustomsqlDriverTest extends BaseTestCase
             queryAuth: "SELECT 1 FROM users WHERE login = \\L AND pass = \\P",
         );
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
         $this->assertInstanceOf(UserDirectory::class, $driver);
         $this->assertInstanceOf(UserLifecycleManager::class, $driver);
         $this->assertInstanceOf(PasswordManager::class, $driver);
@@ -195,5 +196,47 @@ class CustomsqlDriverTest extends BaseTestCase
 
         $this->expectException(RuntimeException::class);
         $driver->resetPassword('alice');
+    }
+
+    public function testDirectorySupportsSortingAndPaging(): void
+    {
+        $this->db->method('selectValues')->willReturn(['charlie', 'alice', 'bob']);
+
+        $driver = new Customsql(
+            db: $this->db,
+            queryAuth: 'SELECT 1',
+            queryList: 'SELECT login FROM users',
+        );
+
+        $entries = iterator_to_array($driver->list(1, 1));
+
+        $this->assertSame('bob', $entries[0]->getUserId());
+        $this->assertTrue($driver->getCapabilities()->has(Capability::CanListPaged));
+        $this->assertTrue($driver->getCapabilities()->has(Capability::CanSearchPaged));
+    }
+
+    public function testConfiguredQueriesDetermineCapabilities(): void
+    {
+        $driver = new Customsql(
+            db: $this->db,
+            queryAuth: 'SELECT 1',
+            queryAdd: 'INSERT ...',
+            queryUpdate: 'UPDATE ...',
+            queryRemove: 'DELETE ...',
+            queryResetpassword: 'UPDATE ...',
+            queryExists: 'SELECT 1',
+            queryList: 'SELECT login',
+            queryGetpw: 'SELECT pass',
+            canReceivePasswordHash: true,
+            canExposePasswordHash: true,
+        );
+
+        $capabilities = $driver->getCapabilities();
+        $this->assertTrue($capabilities->has(Capability::CanAuthenticate));
+        $this->assertTrue($capabilities->has(Capability::CanCreateUsers));
+        $this->assertTrue($capabilities->has(Capability::CanRenameUsers));
+        $this->assertTrue($capabilities->has(Capability::CanResetPassword));
+        $this->assertTrue($capabilities->has(Capability::CanReceivePasswordHash));
+        $this->assertTrue($capabilities->has(Capability::CanExposePasswordHash));
     }
 }

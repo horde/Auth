@@ -6,7 +6,7 @@ namespace Horde\Auth\Test\Unit;
 
 use Horde\Auth\AuthResultFail;
 use Horde\Auth\AuthResultSuccess;
-use Horde\Auth\CredentialProvider;
+use Horde\Auth\CredentialValidator;
 use Horde\Auth\Passwd;
 use Horde\Auth\UserDirectory;
 use Horde\Auth\UserEntry;
@@ -29,7 +29,7 @@ class PasswdDriverTest extends BaseTestCase
     {
         $driver = $this->createDriver();
 
-        $this->assertInstanceOf(CredentialProvider::class, $driver);
+        $this->assertInstanceOf(CredentialValidator::class, $driver);
         $this->assertInstanceOf(UserDirectory::class, $driver);
     }
 

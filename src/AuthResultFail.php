@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
  *
- * @author   Chuck Hagenbuch <chuck@horde.org>
- * @author   Michael Slusarz <slusarz@horde.org>
+ * @author   Ralf Lang <ralf.lang@horde.org>
  * @license  http://www.horde.org/licenses/lgpl21 LGPL-2.1
  */
 
@@ -21,15 +20,15 @@ use DateTimeImmutable;
  * Failed credential validation result.
  *
  * Carries whatever the backend chooses to disclose about why
- * validation failed. For composite/federated providers, metadata
+ * validation failed. For composite/federated providers the metadata
  * may include sub-results from each attempted backend.
  */
 class AuthResultFail extends AuthResult
 {
     /**
-     * @param string $backend Identifier of the backend that produced this result
-     * @param DateTimeImmutable $timestamp When the validation occurred
-     * @param array<string, mixed> $metadata Backend-disclosed failure details (bag-like)
+     * @param string $backend Identifier of the backend which produced this result
+     * @param DateTimeImmutable $timestamp Validation timestamp
+     * @param array<string, mixed> $metadata Backend failure details similar to PSR Log attribute bags
      */
     public function __construct(
         string $backend,

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 2004-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2004-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -20,9 +20,10 @@ use DateTimeImmutable;
  * System login (su) authentication driver.
  *
  * Validates credentials by piping the password to `su -c /bin/true $user`.
- * Useful for shadow password systems where the Passwd driver can't read hashes.
+ * Useful for shadow password systems where Passwd cannot access password hashes.
+ * This should not be generally used. Treat it as a special case driver.
  */
-class Login implements CredentialProvider
+class Login implements CredentialValidator, CapabilityAware
 {
     public function __construct(
         private readonly string $suPath = '/bin/su',
@@ -60,5 +61,10 @@ class Login implements CredentialProvider
         }
 
         return new AuthResultSuccess('login', $timestamp, $userId);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticate]);
     }
 }

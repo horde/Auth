@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -23,11 +23,11 @@ use Horde\Auth\LockManager;
 use Horde\Auth\LoginAttemptTracker;
 
 /**
- * Lockout policy: blocks locked accounts and auto-locks after too many failures.
+ * Lockout policy: Blocks locked accounts and auto-locks after repeated failures.
  *
- * Pre-auth: denies if the account is locked.
- * Post-auth: on failure, records the attempt and auto-locks when the threshold
- * is reached. On success, resets the failure counter.
+ * preAuth: Denies if the account is locked.
+ * postAuth: On failure records the attempt and auto-locks if the threshold
+ * is reached. Resets the failure counter on success.
  */
 class LockoutPolicy implements AccessPolicy
 {

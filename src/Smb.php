@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (http://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
  * did not receive this file, see http://www.horde.org/licenses/lgpl21.
@@ -22,11 +22,11 @@ use function err2str;
 use function validate;
 
 /**
- * SMB authentication driver (smbauth extension).
+ * SMB (CIFS) authentication driver (smbauth extension).
  *
  * Validates credentials against a Windows domain using the smbauth PECL extension.
  */
-class Smb implements CredentialProvider
+class Smb implements CredentialValidator, CapabilityAware
 {
     public function __construct(
         private readonly string $hostspec,
@@ -63,5 +63,10 @@ class Smb implements CredentialProvider
             'reason' => 'bad_credentials',
             'detail' => err2str(),
         ]);
+    }
+
+    public function getCapabilities(): CapabilitySet
+    {
+        return CapabilitySet::from([Capability::CanAuthenticate]);
     }
 }
