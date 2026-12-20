@@ -21,28 +21,27 @@
             "role": "lead"
         }
     ],
-    "time": "2026-06-30",
+    "time": "2026-12-19",
     "repositories": [],
     "require": {
-        "horde/horde-installer-plugin": "dev-FRAMEWORK_6_0 || ^3 || ^2",
+        "horde/horde-installer-plugin": "^3 || ^2",
         "php": "^8.2",
-        "horde/exception": "^3 || dev-FRAMEWORK_6_0",
-        "horde/translation": "^3 || dev-FRAMEWORK_6_0",
-        "horde/util": "^3 || dev-FRAMEWORK_6_0",
+        "horde/exception": "^3",
+        "horde/translation": "^3",
+        "horde/util": "^3",
         "ext-hash": "*"
     },
     "require-dev": {
-        "horde/db": "^3 || dev-FRAMEWORK_6_0",
-        "horde/ldap": "^3 || dev-FRAMEWORK_6_0 || dev-FRAMEWORK_6_1"
+        "horde/db": "^3"
     },
     "suggest": {
-        "horde/db": "^3 || dev-FRAMEWORK_6_0",
-        "horde/history": "^3 || dev-FRAMEWORK_6_0",
-        "horde/lock": "^3 || dev-FRAMEWORK_6_0",
-        "horde/imap_client": "^3 || dev-FRAMEWORK_6_0",
-        "horde/ldap": "^3 || dev-FRAMEWORK_6_0 || dev-FRAMEWORK_6_1",
-        "horde/imsp": "^3 || dev-FRAMEWORK_6_0",
-        "horde/http": "^3 || dev-FRAMEWORK_6_0",
+        "horde/db": "^3",
+        "horde/history": "^3",
+        "horde/lock": "^3",
+        "horde/imap_client": "^3",
+        "horde/ldap": "^3",
+        "horde/imsp": "^3",
+        "horde/http": "^3",
         "ext-ctype": "*",
         "ext-ftp": "*",
         "ext-pam": "*",
@@ -69,7 +68,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-FRAMEWORK_6_0": "3.x-dev"
+            "dev-FRAMEWORK_6_1": "3.x-dev"
         }
     }
 }
